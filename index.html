@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@700&display=swap" rel="stylesheet">
+  <title>Snakes and Ladders</title>
+  <style>
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      font-family: 'Comic Neue', cursive;
+      background: #f0f0f0;
+      text-align: center;
+    }
+
+    #game {
+      position: relative;
+      display: inline-block;
+      width: 100%;
+      max-width: 500px;
+      margin: 0 auto;
+    }
+    #board {
+      width: 100%;
+      max-width: 500px;
+      display: block;
+      margin: 0 auto;
+    }
+    .token {
+      width: 30px;
+      position: absolute;
+      transition: all 0.3s ease;
+      left: 0px;
+      top: 450px;
+    }
+      @keyframes jump {
+    0%   { transform: translateY(0); }
+    30%  { transform: translateY(-40px); } /* higher jump */
+    60%  { transform: translateY(0); }
+    100% { transform: translateY(0); }
+  }
+    .token.jump {
+      animation: jump 1s ease;
+    }
+    #controls {
+      margin-top: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    #status {
+      font-size: 18px;
+      font-weight: bold;
+      font-family: 'Comic Neue', cursive;
+      margin: 0;
+    }
+    button {
+      padding: 10px 20px;
+      font-size: 16px;
+      font-family: 'Comic Neue', cursive;
+    }
+
+    /* Settings menu */
+    .menu {
+      margin: 20px auto;
+      text-align: center;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    #menuBtn {
+      font-size: 16px;
+      padding: 8px 16px;
+      cursor: pointer;
+    }
+    .dropdown {
+      display: none;
+      margin-top: 10px;
+      border: 2px solid pink;
+      border-radius: 10px;
+      padding: 15px;
+      background-color: #fff;
+      text-align: center;
+    }
+    .dropdown input, .dropdown select {
+      padding: 5px;
+      margin: 5px;
+    }
+
+    /* Trophy styling */
+    #trophy {
+      display: none;
+      position: absolute;
+      width: 250px; /* big trophy */
+      top: 100px;   /* adjust to center on board */
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+    }
+    @keyframes trophyPop {
+      0%   { transform: translateX(-50%) scale(0); opacity: 0; }
+      60%  { transform: translateX(-50%) scale(1.2); opacity: 1; }
+      100% { transform: translateX(-50%) scale(1); }
+    }
+  </style>
+</head>
+<body>
+  <h1>Snakes and Ladders</h1>
+
+  <!-- Settings Menu -->
+  <div class="menu">
+    <button id="menuBtn" onclick="toggleMenu()">⚙️ Settings</button>
+
+    <div id="names" class="dropdown">
+      <label>
+        Player 1 Name:
+        <input id="name1" type="text" value="Player 1">
+        Color:
+        <select id="color1">
+          <option value="pawnpurple.png">Purple</option>
+          <option value="pawnpink.png">Pink</option>
+          <option value="pawncyan.png">Cyan</option>
+          <option value="pawnblue.png">Blue</option>
+        </select>
+      </label>
+      <br>
+      <label>
+        Player 2 Name:
+        <input id="name2" type="text" value="Player 2">
+        Color:
+        <select id="color2">
+          <option value="pawnpurple.png">Purple</option>
+          <option value="pawnpink.png">Pink</option>
+          <option value="pawncyan.png">Cyan</option>
+          <option value="pawnblue.png">Blue</option>
+        </select>
+      </label>
+      <br>
+      <button onclick="setNames()">Set Names & Colors</button>
+    </div>
+  </div>
+
+  <div id="game">
+    <img id="board" src="snlboard.png" alt="Board">
+    <img id="player1" class="token" src="pawnpink.png">
+    <img id="player2" class="token" src="pawnpurple.png">
+    <!-- Trophy inside the board -->
+    <img id="trophy" src="trophy.png" alt="Trophy">
+  </div>
+
+  <div id="controls">
+    <img id="dice" src="1_dots.png" width="80">
+    <p id="status">Player 1's turn</p>
+    <button id="rollBtn" onclick="rollDice()">Roll Dice</button>
+  </div>
+
+  <script>
+    let positions = [0, 0];
+    let currentPlayer = 0;
+    let playerNames = ["Player 1", "Player 2"];
+
+    const diceSound = new Audio("dice.mp3");
+    const jumpSound = new Audio("jump.mp3");
+    const snakeSound = new Audio("snake.mp3");
+    const ladderSound = new Audio("ladder.mp3");
+    const winSound = new Audio("win.mp3"); // Victory sound
+
+    const snakesLadders = {
+      5: 9, 6: 3, 13: 51, 15: 25,
+      18: 80, 42: 19, 45: 36, 47: 68,
+      69: 96, 63: 78, 81: 98, 83: 62,
+      71: 94, 87: 90, 44:86
+    };
+
+    function toggleMenu() {
+      const dropdown = document.getElementById("names");
+      dropdown.style.display = dropdown.style.display === "block" ? "none" : "block";
+    }
+
+    function setNames() {
+      playerNames[0] = document.getElementById("name1").value || "Player 1";
+      playerNames[1] = document.getElementById("name2").value || "Player 2";
+      document.getElementById("player1").src = document.getElementById("color1").value;
+      document.getElementById("player2").src = document.getElementById("color2").value;
+      document.getElementById("status").textContent = playerNames[0] + "'s turn";
+    }
+
+    function rollDice() {
+      document.getElementById("status").textContent = "Rolling...";
+      diceSound.play();
+      let roll = Math.floor(Math.random() * 6) + 1;
+
+      setTimeout(() => {
+        document.getElementById("dice").src = roll + "_dots.png";
+        document.getElementById("status").textContent =
+          playerNames[currentPlayer] + " rolled: " + roll;
+
+        let oldPos = positions[currentPlayer];
+        let newPos = oldPos + roll;
+        if (newPos > 100) newPos = 100;
+
+        animateStepMove(currentPlayer, oldPos, newPos, () => {
+          if (snakesLadders[newPos]) {
+            let endPos = snakesLadders[newPos];
+            positions[currentPlayer] = endPos; // update immediately
+
+            if (endPos > newPos) {
+              // Ladder
+              setTimeout(() => {
+                ladderSound.currentTime = 0;
+                ladderSound.play();
+                animateDirectClimb(currentPlayer, endPos, () => {
+                  ladderSound.pause();
+                  endTurn(roll);
+                });
+              }, 500);
+            } else {
+              // Snake
+              setTimeout(() => {
+                snakeSound.currentTime = 0;
+                snakeSound.play();
+                animateDirectSlide(currentPlayer, endPos, () => {
+                  snakeSound.pause();
+                  endTurn(roll);
+                });
+              }, 500);
+            }
+          } else {
+            positions[currentPlayer] = newPos;
+            endTurn(roll);
+          }
+        });
+      }, 2500);
+    }
+
+    function animateStepMove(player, start, end, callback) {
+      let step = start < end ? 1 : -1;
+      let current = start;
+      let interval = setInterval(() => {
+        current += step;
+        moveToken(player, current);
+
+        let token = document.getElementById(player===0 ? "player1":"player2");
+        token.classList.remove("jump");
+        void token.offsetWidth;
+        token.classList.add("jump");
+
+        jumpSound.currentTime = 0;
+        jumpSound.play();
+
+        if (current === end) {
+          clearInterval(interval);
+          callback();
+        }
+      }, 1000);
+    }
+
+    function animateDirectClimb(player, square, callback) {
+      moveToken(player, square);
+      let token = document.getElementById(player===0 ? "player1":"player2");
+      token.classList.remove("jump");
+      void token.offsetWidth;
+      token.classList.add("jump");
+      setTimeout(() => {
+        token.classList.remove("jump");
+        callback();
+      }, 2000);
+    }
+
+    function animateDirectSlide(player, square, callback) {
+      moveToken(player, square);
+      let token = document.getElementById(player===0 ? "player1":"player2");
+      token.classList.remove("jump");
+      void token.offsetWidth;
+      token.classList.add("jump");
+      setTimeout(() => {
+        token.classList.remove("jump");
+        callback();
+      }, 2000);
+    }
+
+    function moveToken(player, position) {
+  let token = document.getElementById(player === 0 ? "player1" : "player2");
+  let board = document.getElementById("board");
+
+  let boardSize = board.clientWidth; // responsive size
+  let cellSize = boardSize / 10;
+
+  if (position === 0) {
+    token.style.left = "0px";
+    token.style.top = (boardSize - cellSize) + "px";
+    return;
+  }
+
+  let row = Math.floor((position - 1) / 10);
+  let col = (position - 1) % 10;
+
+  // Zig-zag
+  if (row % 2 === 1) {
+    col = 9 - col;
+  }
+
+  let x = col * cellSize;
+  let y = (9 - row) * cellSize;
+
+  token.style.left = x + "px";
+  token.style.top = y + "px";
+}
+
+    function endTurn(roll) {
+      if (positions[currentPlayer] === 100) {
+        document.getElementById("status").textContent =
+          playerNames[currentPlayer] + " wins!";
+
+        // Show big trophy on board
+        let trophy = document.getElementById("trophy");
+        trophy.style.display = "block";
+        trophy.style.animation = "trophyPop 1.5s ease";
+
+        // Play victory sound
+        winSound.currentTime = 0;
+        winSound.play();
+
+        let btn = document.getElementById("rollBtn");
+        btn.textContent = "Restart";
+        btn.onclick = restartGame;
+        return;
+      }
+
+      document.getElementById("status").textContent =
+        playerNames[currentPlayer] + " rolled: " + roll;
+
+      setTimeout(() => {
+        currentPlayer = 1 - currentPlayer;
+        document.getElementById("status").textContent =
+          playerNames[currentPlayer] + "'s turn";
+      }, 500);
+    }
+
+    function restartGame() {
+      positions = [0, 0];
+      currentPlayer = 0;
+
+      moveToken(0, 0);
+      moveToken(1, 0);
+
+      document.getElementById("status").textContent = playerNames[0] + "'s turn";
+      document.getElementById("dice").src = "1_dots.png";
+
+      let btn = document.getElementById("rollBtn");
+      btn.textContent = "Roll Dice";
+      btn.onclick = rollDice;
+
+      // Hide trophy again
+      document.getElementById("trophy").style.display = "none";
+
+      // Stop victory sound if still playing
+      winSound.pause();
+      winSound.currentTime = 0;
+    }
+  </script>
+</body>
+</html>
